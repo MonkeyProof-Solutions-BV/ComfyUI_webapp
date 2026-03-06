@@ -1,0 +1,8 @@
+[project]
+name = "comfyui-webapp"
+description = ""
+dependencies = ["comfy-api ~= 0.4.0", "pillow", "torch"]
+urls.github = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
+
+[tool.ruff]
+line-length = 100
