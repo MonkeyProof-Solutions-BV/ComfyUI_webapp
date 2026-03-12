@@ -7,6 +7,20 @@ These nodes are meant to define a simple web app in a simple way. If you want pr
     web app      = workflow app definition + app framework look and feel config + app framework
     workflow run = workflow definition     + values selected in the web app.
 
+## Recommended Workflow organization
+
+- sub-graph node - for running the workflow from the ComfyUI server
+  - web app sub-graph node
+    - add web app control nodes and web app specific meta-data.
+  - First step sub-graph
+    - nodes for performing step 1 in the workflow
+  - ...
+  - Last step sub-graph
+
+## Problem + solution
+
+So you've created the perfect Gen. AI workflow and need to make it available to others that cannot handle more than a few controls?
+
 ## Goals
 
 - use what you already know
@@ -28,6 +42,10 @@ These nodes are meant to define a simple web app in a simple way. If you want pr
 - One workflow export
 
   - Nodes are available in the Workflow API export, so only one file needs to be exported to create and run the app.
+
+- Ease using lists
+
+    ComfyUI nodes will perform their task on all items in a list.
 
 ## Organizing the app
 

@@ -22,6 +22,7 @@ TT_DICT = {
 # Module Mappings to ensure the nodes defined here can be used in ComfyUI.
 NODE_CLASS_MAPPINGS = {}
 NODE_DISPLAY_NAME_MAPPINGS = {}
+WEB_DIRECTORY = "./js"
 
 
 def register(node):
@@ -30,12 +31,14 @@ def register(node):
     NODE_CLASS_MAPPINGS[node.name] = node
     NODE_DISPLAY_NAME_MAPPINGS[node.name] = node.display_name
 
-    node.inputs = [*node.default_inputs, *node.inputs, *node.add_inputs()]
+    node.inputs = [*node.inputs, *node.add_inputs(), *node.default_inputs]
     node.outputs = [*node.outputs, *node.add_outputs(), *node.default_outputs]
 
 
 @io.comfytype(io_type="PARENT")
 class ParentType:
+    """Parent Type to add hierarchy to app nodes."""
+
     Type = str  # Python type hint
 
     class Input(io.Input):
@@ -121,7 +124,7 @@ class Grouping(AppNode):
     description = "Web app node for grouping controls."
 
     inputs = [
-        io.Int.Input("Order", default=10, tooltip=TT_DICT["ORDER"]),
+        io.Int.Input("Order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
         io.Boolean.Input("Advanced", default=False, tooltip=TT_DICT["ADV"]),
     ]
     outputs = [ParentType.Output(), io.Int.Output("Order+1")]
@@ -171,8 +174,16 @@ class ControlNode(AppNode):
         #     optional=True,
         #     force_input=True,
         # ),
-        io.Int.Input("Order", default=10, tooltip=TT_DICT["ORDER"]),
-        io.String.Input("Tooltip", multiline=True, tooltip="Web app control tooltip."),
+        io.Int.Input(
+            "Order", display_name="App order", default=10, optional=True, tooltip=TT_DICT["ORDER"]
+        ),
+        io.String.Input(
+            "Tooltip",
+            display_name="App tooltip",
+            multiline=True,
+            optional=True,
+            tooltip="Web app control tooltip.",
+        ),
     ]
     default_outputs = [
         io.Int.Output(
@@ -207,17 +218,10 @@ class ControlNodeValue(ControlNode):
     @classmethod
     def add_inputs(cls) -> list[io.Input]:
         return [
-            cls.data_type.Input(
-                id="Value_in",
-                display_name="Value",
-                force_input=True,
-                optional=True,
-                tooltip="This value is used when running the workflow in ComfyUI.",
-            ),
-            io.Boolean.Input("Advanced", default=False, tooltip=TT_DICT["ADV"]),
+            io.Boolean.Input("Advanced", default=False, optional=True, tooltip=TT_DICT["ADV"]),
             io.String.Input(
                 id="value_from_interface",
-                display_name="Value from interface [as string]",
+                display_name="Value from interface [as json string]",
                 force_input=False,
                 optional=True,
                 tooltip="Fill only when putting a (list of) value(s) in this node from your app.",
@@ -247,19 +251,22 @@ class ControlNodeValue(ControlNode):
         elif isinstance(outputs, io.NodeOutput):
             outputs = [outputs]
 
-        if len(app_value := kwargs.get("value_from_app", "")) > 0:
+        app_value = kwargs.get("value_from_interface", "")
+        if isinstance(app_value, str) and len(app_value) > 0:
             value_out = json.loads(app_value)
         else:
-            value_out = kwargs.get("Value_in", cls.get_default(kwargs))
+            value_out = kwargs.get(
+                "Value_in", kwargs.get("Type", {}).get("Value_in", cls.get_default(kwargs))
+            )
 
-        if not isinstance(value_out, Sequence):
+        if isinstance(value_out, str) or not isinstance(value_out, Sequence):
             value_out = [value_out]
 
         return *outputs, value_out, kwargs.get("Order", 0) + 1
 
 
 class Number(ControlNodeValue):
-    """Superclass for numeric iput values."""
+    """Superclass for numeric input values."""
 
     data_type: io.ComfyTypeIO
     nr_input_opts = {
@@ -272,25 +279,32 @@ class Number(ControlNodeValue):
     def add_inputs(cls) -> list[io.Input]:
         return super().add_inputs() + [
             cls.data_type.Input(
+                id="Value_in",
+                optional=False,
+                display_name="Value",
+                tooltip="This value is used when running the workflow in ComfyUI.",
+            ),
+            cls.data_type.Input(
                 "Default",
-                default=[0],
+                display_name="App default",
+                default=0,
                 tooltip="Web app control default value.",
                 **cls.nr_input_opts,
             ),
             cls.data_type.Input(
-                "Minimum",
+                "App minimum",
                 default=-sys.maxsize,
                 tooltip="Web app control minimum value.",
                 **cls.nr_input_opts,
             ),
             cls.data_type.Input(
-                "Maximum",
+                "App maximum",
                 default=sys.maxsize,
                 tooltip="Web app control maximum value.",
                 **cls.nr_input_opts,
             ),
             cls.data_type.Input(
-                "Step",
+                "App step",
                 default=1,
                 tooltip="Web app control step size.",
                 **cls.nr_input_opts,
@@ -313,14 +327,24 @@ class Int(Number):
 
 
 def _add_string(multiline: bool) -> io.String.Input:
-    return io.String.Input(
-        "Default",
-        display_name="Default",
-        default="",
-        tooltip="Web app control default value.",
-        optional=True,
-        multiline=multiline,
-    )
+    return [
+        io.String.Input(
+            "Value_in",
+            display_name="Value",
+            default="",
+            tooltip="Web app control value.",
+            optional=False,
+            multiline=multiline,
+        ),
+        io.String.Input(
+            "Default",
+            display_name="Default",
+            default="",
+            tooltip="Web app control default value.",
+            optional=True,
+            multiline=multiline,
+        ),
+    ]
 
 
 @register
@@ -334,8 +358,8 @@ class String(ControlNodeValue):
             "Type",
             tooltip="String type; single or multi line text.",
             options=[
-                io.DynamicCombo.Option("Singleline", inputs=[_add_string(False)]),
-                io.DynamicCombo.Option("Multiline", inputs=[_add_string(True)]),
+                io.DynamicCombo.Option("Singleline", inputs=_add_string(False)),
+                io.DynamicCombo.Option("Multiline", inputs=_add_string(True)),
             ],
         ),
     ]
@@ -349,13 +373,21 @@ class String(ControlNodeValue):
 class Selection(ControlNodeValue):
     display_name = "Selection input"
     data_type = io.String
+    io_as_list = True
 
     inputs = [
+        io.Combo.Input(
+            id="Value_in",
+            options=[],
+            display_name="Value",
+            optional=False,
+            tooltip="This value is used when running the workflow in ComfyUI.",
+        ),
         io.String.Input(
             "Options",
             default="",
             multiline=True,
-            tooltip="Web app selectable options.",
+            tooltip="Web app selectable options. New line separated.",
         ),
         io.String.Input(
             "Default",
@@ -370,6 +402,39 @@ class Selection(ControlNodeValue):
         ),
     ]
 
+    outputs = [
+        io.Int.Output(
+            "Index",
+            display_name="Option index",
+            tooltip="The indices of the selected values.",
+            is_output_list=True,
+        )
+    ]
+
+    @classmethod
+    def execute(cls, **kwargs):
+        # All inputs of the Selection class are lists, as the class's `io_as_list` property is True.
+
+        print(kwargs)
+        if len(app_value := kwargs.get("value_from_interface", [""])[0]) > 0:
+            sel_items = json.loads(app_value)
+        else:
+            sel_items = kwargs.get("Value_in", cls.get_default(kwargs))
+
+        if isinstance(sel_items, str) or not isinstance(sel_items, Sequence):
+            sel_items = [sel_items]
+
+        options = kwargs.get("Options", [""])
+        if len(options) == 1:
+            # Input is one string. Try to split in on newlines.
+            options = options[0].split("\n")
+
+        sel_index = [options.index(x) if x in options else -1 for x in sel_items]
+
+        # Execute the normal process but remove unneeded outer list levels.
+        out_list = super().execute(**{k: v if len(v) > 1 else v[0] for k, v in kwargs.items()})
+        return [sel_index], *out_list
+
 
 @register
 class Boolean(ControlNodeValue):
@@ -377,6 +442,12 @@ class Boolean(ControlNodeValue):
     data_type = io.Boolean
 
     inputs = [
+        io.Boolean.Input(
+            id="Value_in",
+            display_name="Value",
+            optional=False,
+            tooltip="This value is used when running the workflow in ComfyUI.",
+        ),
         io.Boolean.Input(
             "Default",
             default=True,
@@ -399,21 +470,20 @@ class MaskedImage(ControlNode):
 
     @classmethod
     def custom_exec(cls, **kwargs):
-        print(kwargs)
-        if "Image_in" in kwargs:
-            image = kwargs["Image_in"]
-        elif len(kwargs.get("Image_base64", [])) > 0:
+        if len(kwargs.get("Image_base64", [])) > 0:
             image = base64_string_to_image(kwargs.get("Image_base64"))
+        elif "Image_in" in kwargs:
+            image = kwargs["Image_in"]
         else:
             # No image inputs, image output should not be used and gets a dummy output.
             image = torch.zeros([1, 64, 64], dtype=torch.float32)
 
-        if "Mask_in" in kwargs:
-            mask = kwargs["Mask_in"]
-        elif len(kwargs.get("Mask_base64", [])) > 0:
+        if len(kwargs.get("Mask_base64", [])) > 0:
             mask = base64_string_to_mask(kwargs["Mask_base64"])
         elif len(kwargs.get("Image_base64", [])) > 0:
             mask = base64_imagestring_to_mask(kwargs["Image_base64"])
+        elif "Mask_in" in kwargs:
+            mask = kwargs["Mask_in"]
         else:
             mask = torch.zeros(image.shape, dtype=torch.float32)
 
