@@ -1,7 +1,11 @@
 """Web app custom nodes definitions. Available via the api/app category."""
 
+if __name__ == "__main__":
+    print(__name__)
 import base64
+import itertools
 import json
+import math
 import numpy as np
 import sys
 import torch
@@ -58,6 +62,7 @@ class ParentType:
 class AppNode(io.ComfyNode):
     """Base web app node."""
 
+    category: str = "api/app"
     display_name: str
     description: str = "App input"
     data_type: io.ComfyTypeIO = None
@@ -85,7 +90,7 @@ class AppNode(io.ComfyNode):
         return io.Schema(
             node_id=cls.get_name(),
             display_name=cls.display_name,
-            category="api/app",
+            category=cls.category,
             inputs=cls.inputs,
             outputs=cls.outputs,
             description=cls.description,
@@ -164,16 +169,10 @@ class Repeats(AppNode):
 class ControlNode(AppNode):
     """Super class for controls.
 
-    Controls that have one value should use ControlNodeValue as superclass."""
+    Controls that have a value should use ControlNodeValue as superclass."""
 
     default_inputs = [
         ParentType.Input(),
-        # io.String.Input(
-        #     "Parent",
-        #     tooltip="Web app section to add the control to.",
-        #     optional=True,
-        #     force_input=True,
-        # ),
         io.Int.Input(
             "Order", display_name="App order", default=10, optional=True, tooltip=TT_DICT["ORDER"]
         ),
@@ -221,10 +220,10 @@ class ControlNodeValue(ControlNode):
             io.Boolean.Input("Advanced", default=False, optional=True, tooltip=TT_DICT["ADV"]),
             io.String.Input(
                 id="value_from_interface",
-                display_name="Value from interface [as json string]",
+                display_name="Value from API interface [as json string]",
                 force_input=False,
                 optional=True,
-                tooltip="Fill only when putting a (list of) value(s) in this node from your app.",
+                tooltip="To be used when modifying the workflow API json from an external interface. Note that this string is interpreted as a json string. ",
             ),
         ]
 
@@ -326,6 +325,97 @@ class Int(Number):
     data_type = io.Int
 
 
+@register
+class EnsureImage4D(AppNode):
+    display_name = "Image 4D Tensor"
+    description = "Nodes should output images as 4D pytorch Tensors. Some don't. This node ensures that the image has 4 dimensions."
+    category = "image/postprocessing"
+
+    inputs = [io.Image.Input("image", display_name="Image")]
+    outputs = [io.Image.Output("Image")]
+
+    @classmethod
+    def execute(cls, image, **kwargs):
+        if image.dim() == 4:
+            # Nothing to do.
+            new_image = image
+        elif image.dim() == 2:
+            # Just width and height dimensions. Add batch and color dimensions.
+            new_image = image.unsqueeze(0)
+        elif image.size(dim=2) <= 4:
+            # Last dimension contains the colors. Add a batch dimension.
+            new_image = image.unsqueeze(0)
+        else:
+            # Third dimension contains the height. The colors dimension is missing. Re-add it.
+            new_image = image.unsqueeze(3)
+
+        return io.NodeOutput(new_image)
+
+
+_LIST_METHODS = {
+    "Merge": lambda lists: (itertools.chain(*lists), [None]),
+    "Cartesian product": lambda lists: tuple(zip(*itertools.product(*lists))),
+    "Filter by last": lambda lists: tuple([itertools.compress(x, lists[-1]) for x in lists[0:-1]]),
+    "Shortest": lambda lists: tuple(zip(*zip(*lists))),
+    "Expand - First": lambda lists: tuple(
+        [x + [x[0]] * (max([len(y) for y in lists]) - len(x)) for x in lists]
+    ),
+    "Expand - Last": lambda lists: tuple(
+        [x + [x[-1]] * (max([len(y) for y in lists]) - len(x)) for x in lists]
+    ),
+    "Expand - Repeating": lambda lists: tuple(
+        zip(*zip(*[x * math.ceil(max([len(y) for y in lists]) / len(x)) for x in lists]))
+    ),
+}
+
+
+@register
+class CombineLists(AppNode):
+    display_name = "Combine lists"
+    description = """List utility functions - output slots for which no value exists return [None].
+
+- Merge lists to one list
+- Get all combinations (Cartesian product)
+- Filter lists by the truthy values in the last list.
+- Shorten all lists to the length of the shortest one.
+- Expand the lists to the length of the longest one.
+    """
+    io_as_list = True
+    category = "utils/list"
+
+    inputs = [
+        io.Combo.Input(
+            "Method", options=list(_LIST_METHODS.keys()), tooltip="List combination method"
+        ),
+    ] + [
+        io.AnyType.Input(
+            f"list_{x + 1}",
+            display_name=f"List {x + 1}",
+            tooltip=f"List input #{x + 1}",
+            optional=x >= 2,
+        )
+        for x in range(0, 5)
+    ]
+    outputs = [
+        io.AnyType.Output(
+            f"list_{x + 1}",
+            display_name=f"List {x + 1}",
+            tooltip=f"List output #{x + 1}",
+            is_output_list=True,
+        )
+        for x in range(0, 5)
+    ]
+
+    @classmethod
+    def execute(cls, **kwargs):
+        method = kwargs.pop("Method", None)[0]
+
+        if method is None:
+            return tuple(*kwargs.values())
+
+        return _LIST_METHODS[method](list(kwargs.values()))
+
+
 def _add_string(multiline: bool) -> io.String.Input:
     return [
         io.String.Input(
@@ -379,7 +469,7 @@ class Selection(ControlNodeValue):
         io.Combo.Input(
             id="Value_in",
             options=[],
-            display_name="Value",
+            display_name="Selection",
             optional=False,
             tooltip="This value is used when running the workflow in ComfyUI.",
         ),
@@ -393,6 +483,12 @@ class Selection(ControlNodeValue):
             "Default",
             default="",
             tooltip="Default selected option",
+        ),
+        io.String.Input(
+            "FullOptions",
+            default="",
+            multiline=True,
+            tooltip="Full strings hidden behind selectable, shorter strings.",
         ),
         io.Int.Input(
             "Maximum selection",
@@ -429,7 +525,15 @@ class Selection(ControlNodeValue):
             # Input is one string. Try to split in on newlines.
             options = options[0].split("\n")
 
+        fullOptions = kwargs.get("FullOptions", [""])
+        if len(fullOptions) == 1:
+            # Input is one string. Try to split in on newlines.
+            fullOptions = fullOptions[0].split("\n")
+
         sel_index = [options.index(x) if x in options else -1 for x in sel_items]
+
+        if len(options) == len(fullOptions):
+            pass
 
         # Execute the normal process but remove unneeded outer list levels.
         out_list = super().execute(**{k: v if len(v) > 1 else v[0] for k, v in kwargs.items()})
@@ -459,35 +563,57 @@ class Boolean(ControlNodeValue):
 @register
 class MaskedImage(ControlNode):
     display_name = "Masked Image input"
+    description = """Input node for Images and Masks.
+    
+Base64 encoded representations can be put in as json strings in the "Image_base64" and "Mask_base64" fields of the API json.
+This allows for adding multiple images and masks in one go. E.g. "Image_base64": ["IMAGE1_BASE64_STR...", "IMAGE2_BASE64_STR..."],
+    """
 
     inputs = [
         io.Image.Input("Image_in", optional=True),
         io.Mask.Input("Mask_in", optional=True),
-        io.String.Input("Image_base64", tooltip="Base64 encoded image."),
-        io.String.Input("Mask_base64", tooltip="Base64 encoded mask."),
+        io.String.Input(
+            "Image_base64",
+            display_name="Image base64 [as json string]",
+            tooltip="Base64 encoded images specified as a json (list of) string(s).",
+        ),
+        io.String.Input(
+            "Mask_base64",
+            display_name="Mask base64 [as json string]",
+            tooltip="Base64 encoded masks specified as a json (list of) string(s).",
+        ),
     ]
-    outputs = [io.Image.Output("Value"), io.Mask.Output("Value_Mask", display_name="Mask")]
+    outputs = [
+        io.Image.Output("Value_Image", display_name="Image", is_output_list=True),
+        io.Mask.Output("Value_Mask", display_name="Mask", is_output_list=True),
+    ]
 
     @classmethod
     def custom_exec(cls, **kwargs):
-        if len(kwargs.get("Image_base64", [])) > 0:
-            image = base64_string_to_image(kwargs.get("Image_base64"))
+        if len(kwargs.get("Image_base64", "")) > 0:
+            image_def = _ensure_list(json.loads(kwargs.get("Image_base64")))
+            image = [base64_string_to_image(im) for im in image_def]
+
         elif "Image_in" in kwargs:
             image = kwargs["Image_in"]
         else:
             # No image inputs, image output should not be used and gets a dummy output.
-            image = torch.zeros([1, 64, 64], dtype=torch.float32)
+            image = torch.zeros([1, 64, 64, 1], dtype=torch.float32)
 
         if len(kwargs.get("Mask_base64", [])) > 0:
-            mask = base64_string_to_mask(kwargs["Mask_base64"])
+            image_def = _ensure_list(json.loads(kwargs.get("Mask_base64")))
+            mask = [base64_string_to_mask(im) for im in image_def]
+
         elif len(kwargs.get("Image_base64", [])) > 0:
-            mask = base64_imagestring_to_mask(kwargs["Image_base64"])
+            image_def = _ensure_list(json.loads(kwargs.get("Image_base64")))
+            mask = [base64_imagestring_to_mask(im) for im in image_def]
+
         elif "Mask_in" in kwargs:
             mask = kwargs["Mask_in"]
         else:
             mask = torch.zeros(image.shape, dtype=torch.float32)
 
-        return image, mask
+        return _ensure_list(image), _ensure_list(mask)
 
 
 def _image_to_tensor(func: Callable[[PilImage], PilImage]) -> Callable[[str], torch.Tensor]:
@@ -532,3 +658,9 @@ def base64_imagestring_to_mask(image: PilImage) -> PilImage:
     else:
         mask_image = PilImage.new("1", image.size, 0)
     return mask_image
+
+
+def _ensure_list(value) -> list:
+    if not isinstance(value, Sequence) or isinstance(value, str):
+        return [value]
+    return value

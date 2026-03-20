@@ -1,8 +1,13 @@
 [project]
 name = "comfyui-webapp"
-description = ""
+description = "WebApp API library"
+version = "0.1"
 dependencies = ["comfy-api ~= 0.4.0", "pillow", "torch"]
 urls.github = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
 
 [tool.ruff]
 line-length = 100
+
+[tool.comfy]
+PublisherId = "MonkeyProof Solutions"
+DisplayName = "WebApp API"

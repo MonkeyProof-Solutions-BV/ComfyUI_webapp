@@ -20,7 +20,7 @@ app.registerExtension(
     });
 
 function mod_node(node) {
-    let optionsInput = node.widgets && node.widgets?.find(w => w.name === "Options");
+    let optionsInput = node.inputs && node.inputs?.find(w => w.name === "Options");
     if (optionsInput.link === undefined) {
         // Ok. Values are coming from the widget.
     } else {
@@ -35,7 +35,7 @@ function mod_node(node) {
 
 function wireWidgets(optionsWidget, selectWidget) {
     if (!optionsWidget || !selectWidget) {
-        console.warn("Missing base or combo widget");
+        console.warn("Missing options or combo widget");
         return;
     }
 

@@ -1,0 +1,114 @@
+{
+  "1": {
+    "inputs": {
+      "Image_base64": "",
+      "Mask_base64": "",
+      "Order": 10,
+      "Tooltip": "Select an image and mark which part to overlay over the background."
+    },
+    "class_type": "WebApp_MaskedImageinput",
+    "_meta": {
+      "title": "Masked Image input"
+    }
+  },
+  "2": {
+    "inputs": {
+      "x": [
+        "6",
+        0
+      ],
+      "y": [
+        "7",
+        0
+      ],
+      "resize_source": false,
+      "destination": [
+        "8",
+        0
+      ],
+      "source": [
+        "1",
+        0
+      ],
+      "mask": [
+        "1",
+        1
+      ]
+    },
+    "class_type": "ImageCompositeMasked",
+    "_meta": {
+      "title": "ImageCompositeMasked"
+    }
+  },
+  "3": {
+    "inputs": {
+      "Image_base64": "",
+      "Mask_base64": "",
+      "Order": 10,
+      "Tooltip": "Select a background image."
+    },
+    "class_type": "WebApp_MaskedImageinput",
+    "_meta": {
+      "title": "Backgrounds"
+    }
+  },
+  "5": {
+    "inputs": {
+      "filename_prefix": "ComfyUI",
+      "images": [
+        "2",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "6": {
+    "inputs": {
+      "Value_in": 0,
+      "Advanced": false,
+      "value_from_interface": "",
+      "Default": 250,
+      "App minimum": 0,
+      "App maximum": 500,
+      "App step": 10,
+      "Order": 10,
+      "Tooltip": "Lower-left x-coordinate [pixels] to put the image in the background."
+    },
+    "class_type": "WebApp_Integerinput",
+    "_meta": {
+      "title": "X-coordinate"
+    }
+  },
+  "7": {
+    "inputs": {
+      "Value_in": 0,
+      "Advanced": false,
+      "value_from_interface": "",
+      "Default": 250,
+      "App minimum": 0,
+      "App maximum": 500,
+      "App step": 10,
+      "Order": 10,
+      "Tooltip": "Lower-left y-coordinate [pixels] to put the image in the background."
+    },
+    "class_type": "WebApp_Integerinput",
+    "_meta": {
+      "title": "Y-coordinate"
+    }
+  },
+  "8": {
+    "inputs": {
+      "image": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "ImageListToBatch+",
+    "_meta": {
+      "title": "🔧 Image List To Batch"
+    }
+  }
+}
