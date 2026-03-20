@@ -41,7 +41,7 @@ with open(rf"{folder}\ComfyUI_mask.png", "rb") as f:
 # (Note that they should have the same size, as they will be put in one batch in the workflow.)
 back_images = []
 for file in ["ComfyUI_back1.png", "ComfyUI_back2.png"]:
-    with open(rf"C:\Files\theta\P3370\apps\purplenectar\workflows\{file}", "rb") as f:
+    with open(rf"{folder}\{file}", "rb") as f:
         back_images.append(base64.b64encode(f.read()).decode("utf-8"))
 
 prompt["3"]["inputs"]["Image_base64"] = json.dumps(back_images)

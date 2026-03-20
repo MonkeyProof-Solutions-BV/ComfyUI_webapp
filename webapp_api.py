@@ -1,7 +1,5 @@
 """Web app custom nodes definitions. Available via the api/app category."""
 
-if __name__ == "__main__":
-    print(__name__)
 import base64
 import itertools
 import json
@@ -242,8 +240,6 @@ class ControlNodeValue(ControlNode):
     @classmethod
     def execute(cls, **kwargs):
         outputs = cls.custom_exec(**kwargs)
-        print(cls.__dict__)
-        print(kwargs)
 
         if outputs is None:
             outputs = []
@@ -512,7 +508,6 @@ class Selection(ControlNodeValue):
     def execute(cls, **kwargs):
         # All inputs of the Selection class are lists, as the class's `io_as_list` property is True.
 
-        print(kwargs)
         if len(app_value := kwargs.get("value_from_interface", [""])[0]) > 0:
             sel_items = json.loads(app_value)
         else:
