@@ -504,7 +504,8 @@ class Selection(ControlNodeValue):
             display_name="Option index",
             tooltip="The indices of the selected values.",
             is_output_list=True,
-        )
+        ),
+        io.String.Output("FullValue", tooltip="Full selected value.", is_output_list=True),
     ]
 
     @classmethod
@@ -532,12 +533,15 @@ class Selection(ControlNodeValue):
 
         sel_index = [options.index(x) if x in options else -1 for x in sel_items]
 
-        if len(options) == len(fullOptions):
-            pass
+        if len(options) == len(fullOptions) or max(sel_index) < len(fullOptions):
+            fullValue = [fullOptions[x] for x in sel_index]
+        else:
+            # Cannot select. Return None.
+            fullValue = [None]
 
         # Execute the normal process but remove unneeded outer list levels.
         out_list = super().execute(**{k: v if len(v) > 1 else v[0] for k, v in kwargs.items()})
-        return [sel_index], *out_list
+        return [sel_index], fullValue, *out_list
 
 
 @register
