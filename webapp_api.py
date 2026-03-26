@@ -46,7 +46,8 @@ class ParentType:
     class Input(io.Input):
         def __init__(self, **kwargs):
             super().__init__(
-                "Parent",
+                "parent",
+                display_name="Parent",
                 tooltip="Web app parent to add the node to.",
                 optional=True,
                 **kwargs,
@@ -54,7 +55,34 @@ class ParentType:
 
     class Output(io.Output):
         def __init__(self, **kwargs):
-            super().__init__(**kwargs)
+            super().__init__(display_name="Parent", **kwargs)
+
+
+@io.comfytype(io_type="Order")
+class OrderType:
+    """Order Type to add hierarchy to app nodes."""
+
+    Type = str  # Python type hint
+
+    class Input(io.Int.Input):
+        def __init__(self, **kwargs):
+            super().__init__(
+                "order",
+                display_name="App order",
+                default=10,
+                tooltip=TT_DICT["ORDER"],
+                optional=True,
+                **kwargs,
+            )
+
+    class Output(io.Int.Output):
+        def __init__(self, **kwargs):
+            super().__init__(
+                "order+1",
+                display_name="Order + 1",
+                tooltip="Order number for the next control.",
+                **kwargs,
+            )
 
 
 class AppNode(io.ComfyNode):
@@ -74,14 +102,19 @@ class AppNode(io.ComfyNode):
     def add_outputs(cls, *args, **kwargs):
         return []
 
+    # 3 lists that define the inputs of the node.
+    inputs: list = []
+    # add_inputs() is inserted here.
+    default_inputs = []
+
+    # 3 lists that define the outputs of the node.
+    outputs = []
+    # add_outputs() is inserted here.
+    default_outputs = []
+
     @classmethod
     def get_name(cls) -> str:
         return "WebApp_" + cls.display_name.replace(" ", "")
-
-    default_inputs = []
-    default_outputs = []
-    inputs: list = []
-    outputs = []
 
     @classmethod
     def define_schema(cls) -> io.Schema:
@@ -117,8 +150,23 @@ class Description(AppNode):
     display_name = "Description"
     inputs = [
         ParentType.Input(),
-        io.String.Input("Description", multiline=True, tooltip="Web app description."),
+        io.String.Input(
+            "description",
+            display_name="Description",
+            multiline=True,
+            tooltip="Web app description.",
+        ),
     ]
+
+
+def _repeat_inp(label: str) -> dict:
+    return {
+        "id": label.lower(),
+        "display_name": label.capitalize(),
+        "max": sys.maxsize,
+        "tooltip": f"{label.capitalize()} number of child control repeats.",
+        "min": 1,
+    }
 
 
 @register
@@ -127,41 +175,28 @@ class Grouping(AppNode):
     description = "Web app node for grouping controls."
 
     inputs = [
-        io.Int.Input("Order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
+        OrderType.Input(),
         io.Boolean.Input("Advanced", default=False, tooltip=TT_DICT["ADV"]),
+        io.DynamicCombo.Input(
+            "Repeating",
+            tooltip="Set the nodes in this grouping to be repeating or not.",
+            options=[
+                io.DynamicCombo.Option("Just once", inputs=[]),
+                io.DynamicCombo.Option(
+                    "Repeating",
+                    inputs=[
+                        io.Int.Input(default=1, **_repeat_inp("Minimum")),
+                        io.Int.Input(default=sys.maxsize, **_repeat_inp("Maximum")),
+                    ],
+                ),
+            ],
+        ),
     ]
-    outputs = [ParentType.Output(), io.Int.Output("Order+1")]
+    outputs = [ParentType.Output(), OrderType.Output()]
 
     @classmethod
     def custom_exec(cls, *args, **kwargs):
-        return "JustALink", kwargs.get("Order", 0) + 1
-
-
-@register
-class Repeats(AppNode):
-    display_name = "Repeat nodes"
-    nr_input_opts = {
-        "max": sys.maxsize,
-        "min": 1,
-    }
-
-    inputs = [
-        ParentType.Input(),
-        io.Int.Input(
-            "Minimum",
-            default=1,
-            tooltip="Web app control minimum value.",
-            **nr_input_opts,
-        ),
-        io.Int.Input(
-            "Maximum",
-            default=sys.maxsize,
-            tooltip="Web app control maximum value.",
-            **nr_input_opts,
-        ),
-    ]
-
-    outputs = [ParentType.Output()]
+        return "JustALink", kwargs.get("order", 0) + 1
 
 
 class ControlNode(AppNode):
@@ -171,22 +206,16 @@ class ControlNode(AppNode):
 
     default_inputs = [
         ParentType.Input(),
-        io.Int.Input(
-            "Order", display_name="App order", default=10, optional=True, tooltip=TT_DICT["ORDER"]
-        ),
+        OrderType.Input(),
         io.String.Input(
-            "Tooltip",
+            "tooltip",
             display_name="App tooltip",
             multiline=True,
             optional=True,
             tooltip="Web app control tooltip.",
         ),
     ]
-    default_outputs = [
-        io.Int.Output(
-            "Order+1", display_name="Order + 1", tooltip="Order number for the next control."
-        )
-    ]
+    default_outputs = [OrderType.Output()]
 
     @classmethod
     def execute(cls, **kwargs):
@@ -196,7 +225,7 @@ class ControlNode(AppNode):
             outputs = []
         elif isinstance(outputs, io.NodeOutput):
             outputs = [outputs]
-        return *outputs, kwargs.get("Order", 0) + 1
+        return *outputs, kwargs.get("order", 0) + 1
 
 
 @register
@@ -215,7 +244,13 @@ class ControlNodeValue(ControlNode):
     @classmethod
     def add_inputs(cls) -> list[io.Input]:
         return [
-            io.Boolean.Input("Advanced", default=False, optional=True, tooltip=TT_DICT["ADV"]),
+            io.Boolean.Input(
+                "advanced",
+                display_name="Advanced",
+                default=False,
+                optional=True,
+                tooltip=TT_DICT["ADV"],
+            ),
             io.String.Input(
                 id="value_from_interface",
                 display_name="Value from API interface [as json string]",
@@ -227,13 +262,13 @@ class ControlNodeValue(ControlNode):
 
     @classmethod
     def get_default(cls, kwargs_dict: dict):
-        return kwargs_dict.get("Default", None)
+        return kwargs_dict.get("default", None)
 
     @classmethod
     def add_outputs(cls) -> list[io.Output]:
         return [
             cls.data_type.Output(
-                "Value", display_name="Value", tooltip="Output value.", is_output_list=True
+                "value", display_name="Value", tooltip="Output value.", is_output_list=True
             )
         ]
 
@@ -251,13 +286,13 @@ class ControlNodeValue(ControlNode):
             value_out = json.loads(app_value)
         else:
             value_out = kwargs.get(
-                "Value_in", kwargs.get("Type", {}).get("Value_in", cls.get_default(kwargs))
+                "value_in", kwargs.get("type", {}).get("value_in", cls.get_default(kwargs))
             )
 
         if isinstance(value_out, str) or not isinstance(value_out, Sequence):
             value_out = [value_out]
 
-        return *outputs, value_out, kwargs.get("Order", 0) + 1
+        return *outputs, value_out, kwargs.get("order", 0) + 1
 
 
 class Number(ControlNodeValue):
@@ -274,32 +309,35 @@ class Number(ControlNodeValue):
     def add_inputs(cls) -> list[io.Input]:
         return super().add_inputs() + [
             cls.data_type.Input(
-                id="Value_in",
-                optional=False,
+                id="value_in",
                 display_name="Value",
+                optional=False,
                 tooltip="This value is used when running the workflow in ComfyUI.",
             ),
             cls.data_type.Input(
-                "Default",
+                "default",
                 display_name="App default",
                 default=0,
                 tooltip="Web app control default value.",
                 **cls.nr_input_opts,
             ),
             cls.data_type.Input(
-                "App minimum",
+                "minimum",
+                display_name="App minimum",
                 default=-sys.maxsize,
                 tooltip="Web app control minimum value.",
                 **cls.nr_input_opts,
             ),
             cls.data_type.Input(
-                "App maximum",
+                "maximum",
+                display_name="App Maximum",
                 default=sys.maxsize,
                 tooltip="Web app control maximum value.",
                 **cls.nr_input_opts,
             ),
             cls.data_type.Input(
-                "App step",
+                "step",
+                display_name="App step",
                 default=1,
                 tooltip="Web app control step size.",
                 **cls.nr_input_opts,
@@ -381,7 +419,10 @@ class CombineLists(AppNode):
 
     inputs = [
         io.Combo.Input(
-            "Method", options=list(_LIST_METHODS.keys()), tooltip="List combination method"
+            "method",
+            display_name="Method",
+            options=list(_LIST_METHODS.keys()),
+            tooltip="List combination method",
         ),
     ] + [
         io.AnyType.Input(
@@ -404,7 +445,7 @@ class CombineLists(AppNode):
 
     @classmethod
     def execute(cls, **kwargs):
-        method = kwargs.pop("Method", None)[0]
+        method = kwargs.pop("method", None)[0]
 
         if method is None:
             return tuple(*kwargs.values())
@@ -415,7 +456,7 @@ class CombineLists(AppNode):
 def _add_string(multiline: bool) -> io.String.Input:
     return [
         io.String.Input(
-            "Value_in",
+            "value_in",
             display_name="Value",
             default="",
             tooltip="Web app control value.",
@@ -423,7 +464,7 @@ def _add_string(multiline: bool) -> io.String.Input:
             multiline=multiline,
         ),
         io.String.Input(
-            "Default",
+            "default",
             display_name="Default",
             default="",
             tooltip="Web app control default value.",
@@ -441,8 +482,9 @@ class String(ControlNodeValue):
 
     inputs = [
         io.DynamicCombo.Input(
-            "Type",
-            tooltip="String type; single or multi line text.",
+            "type",
+            display_name="Mode",
+            tooltip="String mode; single or multi line text.",
             options=[
                 io.DynamicCombo.Option("Singleline", inputs=_add_string(False)),
                 io.DynamicCombo.Option("Multiline", inputs=_add_string(True)),
@@ -452,7 +494,7 @@ class String(ControlNodeValue):
 
     @classmethod
     def get_default(cls, kwargs_dict: dict):
-        return kwargs_dict["Type"]["Default"]
+        return kwargs_dict["type"]["default"]
 
 
 @register
@@ -463,31 +505,35 @@ class Selection(ControlNodeValue):
 
     inputs = [
         io.Combo.Input(
-            id="Value_in",
+            id="value_in",
             options=[],
             display_name="Selection",
             optional=False,
             tooltip="This value is used when running the workflow in ComfyUI.",
         ),
         io.String.Input(
-            "Options",
+            "options",
+            display_name="Options",
             default="",
             multiline=True,
             tooltip="Web app selectable options. New line separated.",
         ),
         io.String.Input(
-            "Default",
+            "default",
+            display_name="Default",
             default="",
             tooltip="Default selected option",
         ),
         io.String.Input(
-            "FullOptions",
+            "full_options",
+            display_name="Full options",
             default="",
             multiline=True,
             tooltip="Full strings hidden behind selectable, shorter strings.",
         ),
         io.Int.Input(
-            "Maximum selection",
+            "maximum",
+            display_name="Maximum selection",
             default=1,
             min=1,
             tooltip="Number of items that may be selected at the same time.",
@@ -496,12 +542,12 @@ class Selection(ControlNodeValue):
 
     outputs = [
         io.Int.Output(
-            "Index",
+            "index",
             display_name="Option index",
             tooltip="The indices of the selected values.",
             is_output_list=True,
         ),
-        io.String.Output("FullValue", tooltip="Full selected value.", is_output_list=True),
+        io.String.Output("full_value", tooltip="Full selected value.", is_output_list=True),
     ]
 
     @classmethod
@@ -511,17 +557,17 @@ class Selection(ControlNodeValue):
         if len(app_value := kwargs.get("value_from_interface", [""])[0]) > 0:
             sel_items = json.loads(app_value)
         else:
-            sel_items = kwargs.get("Value_in", cls.get_default(kwargs))
+            sel_items = kwargs.get("value_in", cls.get_default(kwargs))
 
         if isinstance(sel_items, str) or not isinstance(sel_items, Sequence):
             sel_items = [sel_items]
 
-        options = kwargs.get("Options", [""])
+        options = kwargs.get("options", [""])
         if len(options) == 1:
             # Input is one string. Try to split in on newlines.
             options = options[0].split("\n")
 
-        fullOptions = kwargs.get("FullOptions", [""])
+        fullOptions = kwargs.get("full_options", [""])
         if len(fullOptions) == 1:
             # Input is one string. Try to split in on newlines.
             fullOptions = fullOptions[0].split("\n")
@@ -546,13 +592,13 @@ class Boolean(ControlNodeValue):
 
     inputs = [
         io.Boolean.Input(
-            id="Value_in",
+            id="value_in",
             display_name="Value",
             optional=False,
             tooltip="This value is used when running the workflow in ComfyUI.",
         ),
         io.Boolean.Input(
-            "Default",
+            "default",
             default=True,
             tooltip="Web app control default value.",
         ),
@@ -569,46 +615,46 @@ This allows for adding multiple images and masks in one go. E.g. "Image_base64":
     """
 
     inputs = [
-        io.Image.Input("Image_in", optional=True),
-        io.Mask.Input("Mask_in", optional=True),
+        io.Image.Input("image_in", optional=True),
+        io.Mask.Input("mask_in", optional=True),
         io.String.Input(
-            "Image_base64",
+            "image_base64",
             display_name="Image base64 [as json string]",
             tooltip="Base64 encoded images specified as a json (list of) string(s).",
         ),
         io.String.Input(
-            "Mask_base64",
+            "mask_base64",
             display_name="Mask base64 [as json string]",
             tooltip="Base64 encoded masks specified as a json (list of) string(s).",
         ),
     ]
     outputs = [
-        io.Image.Output("Value_Image", display_name="Image", is_output_list=True),
-        io.Mask.Output("Value_Mask", display_name="Mask", is_output_list=True),
+        io.Image.Output("value_image", display_name="Image", is_output_list=True),
+        io.Mask.Output("value_mask", display_name="Mask", is_output_list=True),
     ]
 
     @classmethod
     def custom_exec(cls, **kwargs):
-        if len(kwargs.get("Image_base64", "")) > 0:
-            image_def = _ensure_list(json.loads(kwargs.get("Image_base64")))
+        if len(kwargs.get("image_base64", "")) > 0:
+            image_def = _ensure_list(json.loads(kwargs.get("image_base64")))
             image = [base64_string_to_image(im) for im in image_def]
 
-        elif "Image_in" in kwargs:
-            image = kwargs["Image_in"]
+        elif "image_in" in kwargs:
+            image = kwargs["image_in"]
         else:
             # No image inputs, image output should not be used and gets a dummy output.
             image = torch.zeros([1, 64, 64, 1], dtype=torch.float32)
 
-        if len(kwargs.get("Mask_base64", [])) > 0:
-            image_def = _ensure_list(json.loads(kwargs.get("Mask_base64")))
+        if len(kwargs.get("mask_base64", [])) > 0:
+            image_def = _ensure_list(json.loads(kwargs.get("mask_base64")))
             mask = [base64_string_to_mask(im) for im in image_def]
 
-        elif len(kwargs.get("Image_base64", [])) > 0:
-            image_def = _ensure_list(json.loads(kwargs.get("Image_base64")))
+        elif len(kwargs.get("image_base64", [])) > 0:
+            image_def = _ensure_list(json.loads(kwargs.get("image_base64")))
             mask = [base64_imagestring_to_mask(im) for im in image_def]
 
-        elif "Mask_in" in kwargs:
-            mask = kwargs["Mask_in"]
+        elif "mask_in" in kwargs:
+            mask = kwargs["mask_in"]
         else:
             mask = torch.zeros(image.shape, dtype=torch.float32)
 
