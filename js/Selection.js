@@ -20,15 +20,15 @@ app.registerExtension(
     });
 
 function mod_node(node) {
-    let optionsInput = node.inputs && node.inputs?.find(w => w.name === "Options");
-    if (optionsInput.link === undefined) {
+    let optionsInput = node.inputs && node.inputs?.find(w => w.name === "options");
+    if (optionsInput?.link === undefined) {
         // Ok. Values are coming from the widget.
     } else {
         console.log("Select options are coming from another node's output. Unable to import these.")
     }
 
-    let selectWidget = node.widgets && node.widgets?.find(w => w.name === "Value_in");
-    let optionsWidget = node.widgets && node.widgets?.find(w => w.name === "Options");
+    let selectWidget = node.widgets && node.widgets?.find(w => w.name === "value_in");
+    let optionsWidget = node.widgets && node.widgets?.find(w => w.name === "options");
     wireWidgets(optionsWidget, selectWidget);
 }
 

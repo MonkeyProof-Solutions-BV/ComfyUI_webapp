@@ -1,19 +1,19 @@
 """Web app custom nodes definitions. Available via the api/app category."""
 
 import base64
-import itertools
 import json
-import math
 import numpy as np
 import sys
-import torch
+from typing import Callable, Sequence
 
 from comfy_api.latest import io
 from io import BytesIO
 from PIL import Image as PilImage
 from PIL import ImageOps
-from typing import Callable, Sequence
+import torch
 
+
+NODES_DICT = {}
 
 TT_DICT = {
     "ADV": "Control is only shown when advanced is True.",
@@ -21,20 +21,21 @@ TT_DICT = {
 }
 
 
-# Module Mappings to ensure the nodes defined here can be used in ComfyUI.
-NODE_CLASS_MAPPINGS = {}
-NODE_DISPLAY_NAME_MAPPINGS = {}
-WEB_DIRECTORY = "./js"
+def _add_display_name(*io_list):
+    """Add a display_name based on the id, when None was set."""
+    for io_item in io_list:
+        if io_item.display_name is None:
+            io_item.display_name = io_item.id.capitalize().replace("_", " ")
+    return io_list
 
 
 def register(node):
     """Decorator function to register the custom node."""
     node.name = node.get_name()
-    NODE_CLASS_MAPPINGS[node.name] = node
-    NODE_DISPLAY_NAME_MAPPINGS[node.name] = node.display_name
+    NODES_DICT[node.name] = node
 
-    node.inputs = [*node.inputs, *node.add_inputs(), *node.default_inputs]
-    node.outputs = [*node.outputs, *node.add_outputs(), *node.default_outputs]
+    node.inputs = _add_display_name(*node.inputs, *node.add_inputs(), *node.default_inputs)
+    node.outputs = _add_display_name(*node.outputs, *node.add_outputs(), *node.default_outputs)
 
 
 @io.comfytype(io_type="PARENT")
@@ -47,7 +48,6 @@ class ParentType:
         def __init__(self, **kwargs):
             super().__init__(
                 "parent",
-                display_name="Parent",
                 tooltip="Web app parent to add the node to.",
                 optional=True,
                 **kwargs,
@@ -55,34 +55,7 @@ class ParentType:
 
     class Output(io.Output):
         def __init__(self, **kwargs):
-            super().__init__(display_name="Parent", **kwargs)
-
-
-@io.comfytype(io_type="Order")
-class OrderType:
-    """Order Type to add hierarchy to app nodes."""
-
-    Type = str  # Python type hint
-
-    class Input(io.Int.Input):
-        def __init__(self, **kwargs):
-            super().__init__(
-                "order",
-                display_name="App order",
-                default=10,
-                tooltip=TT_DICT["ORDER"],
-                optional=True,
-                **kwargs,
-            )
-
-    class Output(io.Int.Output):
-        def __init__(self, **kwargs):
-            super().__init__(
-                "order+1",
-                display_name="Order + 1",
-                tooltip="Order number for the next control.",
-                **kwargs,
-            )
+            super().__init__("Parent", **kwargs)
 
 
 class AppNode(io.ComfyNode):
@@ -145,24 +118,9 @@ class AppNode(io.ComfyNode):
         return None
 
 
-@register
-class Description(AppNode):
-    display_name = "Description"
-    inputs = [
-        ParentType.Input(),
-        io.String.Input(
-            "description",
-            display_name="Description",
-            multiline=True,
-            tooltip="Web app description.",
-        ),
-    ]
-
-
 def _repeat_inp(label: str) -> dict:
     return {
         "id": label.lower(),
-        "display_name": label.capitalize(),
         "max": sys.maxsize,
         "tooltip": f"{label.capitalize()} number of child control repeats.",
         "min": 1,
@@ -175,24 +133,30 @@ class Grouping(AppNode):
     description = "Web app node for grouping controls."
 
     inputs = [
-        OrderType.Input(),
+        ParentType.Input(),
+        io.Int.Input("Order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
         io.Boolean.Input("Advanced", default=False, tooltip=TT_DICT["ADV"]),
         io.DynamicCombo.Input(
-            "Repeating",
+            "mode",
             tooltip="Set the nodes in this grouping to be repeating or not.",
             options=[
-                io.DynamicCombo.Option("Just once", inputs=[]),
+                io.DynamicCombo.Option("Once", inputs=[]),
                 io.DynamicCombo.Option(
                     "Repeating",
                     inputs=[
                         io.Int.Input(default=1, **_repeat_inp("Minimum")),
-                        io.Int.Input(default=sys.maxsize, **_repeat_inp("Maximum")),
+                        io.Int.Input(default=10, **_repeat_inp("Maximum")),
                     ],
                 ),
             ],
         ),
     ]
-    outputs = [ParentType.Output(), OrderType.Output()]
+    outputs = [
+        ParentType.Output(),
+        io.Int.Output(
+            "Order+1", display_name="Order + 1", tooltip="Order number for the next control."
+        ),
+    ]
 
     @classmethod
     def custom_exec(cls, *args, **kwargs):
@@ -206,7 +170,7 @@ class ControlNode(AppNode):
 
     default_inputs = [
         ParentType.Input(),
-        OrderType.Input(),
+        io.Int.Input("Order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
         io.String.Input(
             "tooltip",
             display_name="App tooltip",
@@ -215,7 +179,11 @@ class ControlNode(AppNode):
             tooltip="Web app control tooltip.",
         ),
     ]
-    default_outputs = [OrderType.Output()]
+    default_outputs = [
+        io.Int.Output(
+            "Order+1", display_name="Order + 1", tooltip="Order number for the next control."
+        )
+    ]
 
     @classmethod
     def execute(cls, **kwargs):
@@ -234,6 +202,13 @@ class Button(ControlNode):
     description = "Web app Button."
 
 
+@register
+class Description(ControlNode):
+    display_name = "Description"
+    description = "Web app description control."
+    inputs = [io.String.Input("description", multiline=True, tooltip="Web app description.")]
+
+
 class ControlNodeValue(ControlNode):
     """Super class for controls that do have a value input and output and a default value.
 
@@ -246,7 +221,6 @@ class ControlNodeValue(ControlNode):
         return [
             io.Boolean.Input(
                 "advanced",
-                display_name="Advanced",
                 default=False,
                 optional=True,
                 tooltip=TT_DICT["ADV"],
@@ -266,11 +240,7 @@ class ControlNodeValue(ControlNode):
 
     @classmethod
     def add_outputs(cls) -> list[io.Output]:
-        return [
-            cls.data_type.Output(
-                "value", display_name="Value", tooltip="Output value.", is_output_list=True
-            )
-        ]
+        return [cls.data_type.Output("value", tooltip="Output value.", is_output_list=True)]
 
     @classmethod
     def execute(cls, **kwargs):
@@ -286,7 +256,7 @@ class ControlNodeValue(ControlNode):
             value_out = json.loads(app_value)
         else:
             value_out = kwargs.get(
-                "value_in", kwargs.get("type", {}).get("value_in", cls.get_default(kwargs))
+                "value_in", kwargs.get("mode", {}).get("value_in", cls.get_default(kwargs))
             )
 
         if isinstance(value_out, str) or not isinstance(value_out, Sequence):
@@ -310,7 +280,6 @@ class Number(ControlNodeValue):
         return super().add_inputs() + [
             cls.data_type.Input(
                 id="value_in",
-                display_name="Value",
                 optional=False,
                 tooltip="This value is used when running the workflow in ComfyUI.",
             ),
@@ -359,105 +328,10 @@ class Int(Number):
     data_type = io.Int
 
 
-@register
-class EnsureImage4D(AppNode):
-    display_name = "Image 4D Tensor"
-    description = "Nodes should output images as 4D pytorch Tensors. Some don't. This node ensures that the image has 4 dimensions."
-    category = "image/postprocessing"
-
-    inputs = [io.Image.Input("image", display_name="Image")]
-    outputs = [io.Image.Output("Image")]
-
-    @classmethod
-    def execute(cls, image, **kwargs):
-        if image.dim() == 4:
-            # Nothing to do.
-            new_image = image
-        elif image.dim() == 2:
-            # Just width and height dimensions. Add batch and color dimensions.
-            new_image = image.unsqueeze(0)
-        elif image.size(dim=2) <= 4:
-            # Last dimension contains the colors. Add a batch dimension.
-            new_image = image.unsqueeze(0)
-        else:
-            # Third dimension contains the height. The colors dimension is missing. Re-add it.
-            new_image = image.unsqueeze(3)
-
-        return io.NodeOutput(new_image)
-
-
-_LIST_METHODS = {
-    "Merge": lambda lists: (itertools.chain(*lists), [None]),
-    "Cartesian product": lambda lists: tuple(zip(*itertools.product(*lists))),
-    "Filter by last": lambda lists: tuple([itertools.compress(x, lists[-1]) for x in lists[0:-1]]),
-    "Shortest": lambda lists: tuple(zip(*zip(*lists))),
-    "Expand - First": lambda lists: tuple(
-        [x + [x[0]] * (max([len(y) for y in lists]) - len(x)) for x in lists]
-    ),
-    "Expand - Last": lambda lists: tuple(
-        [x + [x[-1]] * (max([len(y) for y in lists]) - len(x)) for x in lists]
-    ),
-    "Expand - Repeating": lambda lists: tuple(
-        zip(*zip(*[x * math.ceil(max([len(y) for y in lists]) / len(x)) for x in lists]))
-    ),
-}
-
-
-@register
-class CombineLists(AppNode):
-    display_name = "Combine lists"
-    description = """List utility functions - output slots for which no value exists return [None].
-
-- Merge lists to one list
-- Get all combinations (Cartesian product)
-- Filter lists by the truthy values in the last list.
-- Shorten all lists to the length of the shortest one.
-- Expand the lists to the length of the longest one.
-    """
-    io_as_list = True
-    category = "utils/list"
-
-    inputs = [
-        io.Combo.Input(
-            "method",
-            display_name="Method",
-            options=list(_LIST_METHODS.keys()),
-            tooltip="List combination method",
-        ),
-    ] + [
-        io.AnyType.Input(
-            f"list_{x + 1}",
-            display_name=f"List {x + 1}",
-            tooltip=f"List input #{x + 1}",
-            optional=x >= 2,
-        )
-        for x in range(0, 5)
-    ]
-    outputs = [
-        io.AnyType.Output(
-            f"list_{x + 1}",
-            display_name=f"List {x + 1}",
-            tooltip=f"List output #{x + 1}",
-            is_output_list=True,
-        )
-        for x in range(0, 5)
-    ]
-
-    @classmethod
-    def execute(cls, **kwargs):
-        method = kwargs.pop("method", None)[0]
-
-        if method is None:
-            return tuple(*kwargs.values())
-
-        return _LIST_METHODS[method](list(kwargs.values()))
-
-
 def _add_string(multiline: bool) -> io.String.Input:
     return [
         io.String.Input(
             "value_in",
-            display_name="Value",
             default="",
             tooltip="Web app control value.",
             optional=False,
@@ -465,7 +339,6 @@ def _add_string(multiline: bool) -> io.String.Input:
         ),
         io.String.Input(
             "default",
-            display_name="Default",
             default="",
             tooltip="Web app control default value.",
             optional=True,
@@ -482,8 +355,7 @@ class String(ControlNodeValue):
 
     inputs = [
         io.DynamicCombo.Input(
-            "type",
-            display_name="Mode",
+            "mode",
             tooltip="String mode; single or multi line text.",
             options=[
                 io.DynamicCombo.Option("Singleline", inputs=_add_string(False)),
@@ -494,7 +366,7 @@ class String(ControlNodeValue):
 
     @classmethod
     def get_default(cls, kwargs_dict: dict):
-        return kwargs_dict["type"]["default"]
+        return kwargs_dict["mode"]["default"]
 
 
 @register
@@ -513,20 +385,17 @@ class Selection(ControlNodeValue):
         ),
         io.String.Input(
             "options",
-            display_name="Options",
             default="",
             multiline=True,
             tooltip="Web app selectable options. New line separated.",
         ),
         io.String.Input(
             "default",
-            display_name="Default",
             default="",
             tooltip="Default selected option",
         ),
         io.String.Input(
             "full_options",
-            display_name="Full options",
             default="",
             multiline=True,
             tooltip="Full strings hidden behind selectable, shorter strings.",
@@ -593,7 +462,6 @@ class Boolean(ControlNodeValue):
     inputs = [
         io.Boolean.Input(
             id="value_in",
-            display_name="Value",
             optional=False,
             tooltip="This value is used when running the workflow in ComfyUI.",
         ),
