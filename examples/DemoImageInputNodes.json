@@ -1,10 +1,10 @@
 {
   "1": {
     "inputs": {
-      "Image_base64": "",
-      "Mask_base64": "",
-      "Order": 10,
-      "Tooltip": "Select an image and mark which part to overlay over the background."
+      "image_base64": "",
+      "mask_base64": "",
+      "order": 10,
+      "tooltip": "Select an image and mark which part to overlay over the background."
     },
     "class_type": "WebApp_MaskedImageinput",
     "_meta": {
@@ -42,10 +42,10 @@
   },
   "3": {
     "inputs": {
-      "Image_base64": "",
-      "Mask_base64": "",
-      "Order": 10,
-      "Tooltip": "Select a background image."
+      "image_base64": "",
+      "mask_base64": "",
+      "order": 10,
+      "tooltip": "Select a background image."
     },
     "class_type": "WebApp_MaskedImageinput",
     "_meta": {
@@ -67,15 +67,15 @@
   },
   "6": {
     "inputs": {
-      "Value_in": 0,
-      "Advanced": false,
+      "value_in": 0,
+      "advanced": false,
       "value_from_interface": "",
-      "Default": 250,
-      "App minimum": 0,
-      "App maximum": 500,
-      "App step": 10,
-      "Order": 10,
-      "Tooltip": "Lower-left x-coordinate [pixels] to put the image in the background."
+      "default": 250,
+      "minimum": 0,
+      "maximum": 500,
+      "step": 10,
+      "order": 10,
+      "tooltip": "Lower-left x-coordinate [pixels] to put the image in the background."
     },
     "class_type": "WebApp_Integerinput",
     "_meta": {
@@ -84,15 +84,15 @@
   },
   "7": {
     "inputs": {
-      "Value_in": 0,
-      "Advanced": false,
+      "value_in": 0,
+      "advanced": false,
       "value_from_interface": "",
-      "Default": 250,
-      "App minimum": 0,
-      "App maximum": 500,
-      "App step": 10,
-      "Order": 10,
-      "Tooltip": "Lower-left y-coordinate [pixels] to put the image in the background."
+      "default": 250,
+      "minimum": 0,
+      "maximum": 500,
+      "step": 10,
+      "order": 10,
+      "tooltip": "Lower-left y-coordinate [pixels] to put the image in the background."
     },
     "class_type": "WebApp_Integerinput",
     "_meta": {
