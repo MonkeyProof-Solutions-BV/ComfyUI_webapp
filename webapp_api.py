@@ -134,7 +134,7 @@ class Grouping(AppNode):
 
     inputs = [
         ParentType.Input(),
-        io.Int.Input("Order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
+        io.Int.Input("order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
         io.Boolean.Input("Advanced", default=False, tooltip=TT_DICT["ADV"]),
         io.DynamicCombo.Input(
             "mode",
@@ -170,7 +170,7 @@ class ControlNode(AppNode):
 
     default_inputs = [
         ParentType.Input(),
-        io.Int.Input("Order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
+        io.Int.Input("order", display_name="App order", default=10, tooltip=TT_DICT["ORDER"]),
         io.String.Input(
             "tooltip",
             display_name="App tooltip",

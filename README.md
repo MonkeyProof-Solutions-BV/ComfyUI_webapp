@@ -62,4 +62,4 @@ Multiple nodes connected to a `Repeats` node means that they should have the sam
 ### Node Order
 
 The order of controls and sections can be controlled with their order numbers. The lower the number, the higher in the app.
-When controls or sections have the same order, they may be sorted alphabetically by their title.
+When controls or sections have the same order, they are sorted alphabetically by their title, and ultimately by their identifier.
