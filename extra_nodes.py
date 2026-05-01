@@ -1,5 +1,6 @@
 import itertools
 import math
+import random
 
 
 from comfy_api.latest import io
@@ -35,6 +36,32 @@ class EnsureImage4D(AppNode):
         return io.NodeOutput(new_image)
 
 
+@register
+class RandomNumber(AppNode):
+    display_name = "Random number generator"
+    description = "Returns a random number between the min and max inputs. Link with a list to get more than one random number."
+    category = "random"
+
+    inputs = [
+        io.Float.Input("min", default=0, tooltip="Lowest allowed value."),
+        io.Float.Input("max", default=1, tooltip="Highest allowed value."),
+        io.AnyType.Input(
+            "iterate",
+            optional=True,
+            tooltip="Connect any list to get a new random number for each item in the list.",
+        ),
+    ]
+    outputs = [
+        io.Float.Output("value", display_name="Random float", is_output_list=True),
+        io.Int.Output("value_int", display_name="Random int", is_output_list=True),
+    ]
+
+    @classmethod
+    def execute(cls, **kwargs):
+        random_float = random.uniform(kwargs["min"], kwargs["max"])
+        return [random_float], [int(round(random_float))]
+
+
 _LIST_METHODS = {
     "Merge": lambda lists: (itertools.chain(*lists), [None]),
     "Cartesian product": lambda lists: tuple(zip(*itertools.product(*lists))),
@@ -61,7 +88,7 @@ class CombineLists(AppNode):
 - Get all combinations (Cartesian product)
 - Filter lists by the truthy values in the last list.
 - Shorten all lists to the length of the shortest one.
-- Expand the lists to the length of the longest one.
+- Expand the lists to the length of the longest one by repeating the first, last or all items in the list.
     """
     io_as_list = True
     category = "utils/list"

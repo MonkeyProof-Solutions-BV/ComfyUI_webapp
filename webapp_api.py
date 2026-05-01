@@ -536,8 +536,9 @@ def _image_to_tensor(func: Callable[[PilImage], PilImage]) -> Callable[[str], to
         if isinstance(base64_data, Sequence) and not isinstance(base64_data, str):
             return [inner(item) for item in base64_data]
 
-        if len(base64_data) == 0:
+        if base64_data is None or len(base64_data) == 0:
             return None
+
         image_data = base64.b64decode(base64_data)
         image = PilImage.open(BytesIO(image_data))
 

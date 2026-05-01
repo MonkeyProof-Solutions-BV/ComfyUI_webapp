@@ -23,7 +23,7 @@ def process_workflow_api(input_file: str) -> dict[str, list]:
         f.seek(0, 0)
         workflow_str = f.read()
 
-    # Checkj API json: all root children are node dicts. No 'nodes' and 'links' lists.
+    # Check API json: all root children are node dicts. No 'nodes' and 'links' lists.
     assert "nodes" not in workflow_dict and "links" not in workflow_dict
 
     app_nodes = {"root": []}
@@ -33,7 +33,7 @@ def process_workflow_api(input_file: str) -> dict[str, list]:
             # Node is a webapp definition node.
             node_dict["id"] = node_id
 
-            if "parent" not in node_dict["inputs"]:
+            if node_dict["inputs"].get("parent", "") == "":
                 # Node is not linked to a Parent, so add to root.
                 app_nodes["root"].append(node_dict)
             elif (parent_id := node_dict["inputs"]["parent"][0]) in app_nodes:
