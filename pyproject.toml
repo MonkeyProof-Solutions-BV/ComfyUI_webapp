@@ -2,7 +2,7 @@
 name = "comfyui-webapp"
 description = "WebApp API library, A collection of custom nodes to define a web app interface for your workflows."
 version = "0.1"
-dependencies = ["comfy-api ~= 0.4.0", "pillow", "torch"]
+dependencies = ["pillow>=9.0.0", "torch>=2.0.0"]
 urls.github = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
 readme = "README.md"
 license = { text = "GNU General Public License v3" }
