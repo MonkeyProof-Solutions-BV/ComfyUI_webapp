@@ -2,11 +2,9 @@ import itertools
 import math
 import random
 
-
 from comfy_api.latest import io
 
-
-from .webapp_api import register, AppNode
+from .webapp_api import AppNode, register
 
 
 @register

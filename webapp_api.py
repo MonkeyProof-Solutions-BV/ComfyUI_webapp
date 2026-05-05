@@ -2,16 +2,15 @@
 
 import base64
 import json
-import numpy as np
 import sys
+from io import BytesIO
 from typing import Callable, Sequence
 
-from comfy_api.latest import io
-from io import BytesIO
-from PIL import Image as PilImage
-from PIL import ImageOps
+import numpy as np
 import torch
-
+from comfy_api.latest import io
+from PIL import Image, ImageOps
+from PIL.Image import Image as PilImage
 
 NODES_DICT = {}
 
@@ -121,6 +120,7 @@ class AppNode(io.ComfyNode):
 def _repeat_inp(label: str) -> dict:
     return {
         "id": label.lower(),
+        "display_name": label,
         "max": sys.maxsize,
         "tooltip": f"{label.capitalize()} number of child control repeats.",
         "min": 1,
@@ -130,7 +130,11 @@ def _repeat_inp(label: str) -> dict:
 @register
 class Grouping(AppNode):
     display_name = "Grouping"
-    description = "Web app node for grouping controls."
+    description = """Web app node for grouping controls.
+    
+Tabs and Columns are grouped based on their parent. Their order is based on the standard ordering
+mechanism. The location of the group in the app is based on the order of the first tab.
+Repeating groups repeat the attached input nodes a configurable number of times."""
 
     inputs = [
         ParentType.Input(),
@@ -138,9 +142,13 @@ class Grouping(AppNode):
         io.Boolean.Input("Advanced", default=False, tooltip=TT_DICT["ADV"]),
         io.DynamicCombo.Input(
             "mode",
-            tooltip="Set the nodes in this grouping to be repeating or not.",
+            tooltip="Set the mode of this grouping.",
             options=[
-                io.DynamicCombo.Option("Once", inputs=[]),
+                io.DynamicCombo.Option(
+                    "Section", inputs=[io.Boolean.Input("collapsible", default=True)]
+                ),
+                io.DynamicCombo.Option("Tab", inputs=[]),
+                io.DynamicCombo.Option("Column", inputs=[]),
                 io.DynamicCombo.Option(
                     "Repeating",
                     inputs=[
@@ -540,7 +548,7 @@ def _image_to_tensor(func: Callable[[PilImage], PilImage]) -> Callable[[str], to
             return None
 
         image_data = base64.b64decode(base64_data)
-        image = PilImage.open(BytesIO(image_data))
+        image = Image.open(BytesIO(image_data))
 
         conv_image = func(ImageOps.exif_transpose(image))
 
@@ -570,7 +578,7 @@ def base64_imagestring_to_mask(image: PilImage) -> PilImage:
     if "A" in image.getbands():
         mask_image = ImageOps.invert(image.getchannel("A"))
     else:
-        mask_image = PilImage.new("1", image.size, 0)
+        mask_image = Image.new("1", image.size, 0)
     return mask_image
 
 
