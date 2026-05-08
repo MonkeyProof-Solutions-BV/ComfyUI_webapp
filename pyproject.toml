@@ -1,9 +1,13 @@
 [project]
-name = "comfyui-webapp"
-description = "WebApp API library, A collection of custom nodes to define a web app interface for your workflows."
-version = "0.1"
+name = "webapp-api"
+description = "WebApp API library, A collection of custom nodes to define a web app interface for your workflows. WebApp frameworks can use the API to generate apps and connect with the workflow."
+version = "1.0.0"
+authors = [
+    { name = "MonkeyProof Solutions B.V.", email = "info@monkeyproofsolutions.nl" },
+]
+requires-python = ">= 3.10"
 dependencies = ["pillow>=9.0.0", "torch>=2.0.0"]
-urls.github = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
+urls.repository = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
 readme = "README.md"
 license = "GNU General Public License v3.0"
 license-files = ["LICENSE"]
@@ -13,7 +17,7 @@ classifiers = ['Intended Audience :: Developers']
 line-length = 100
 
 [tool.comfy]
-PublisherId = "MonkeyProof Solutions B.V."
+PublisherId = "monkeyproof"
 DisplayName = "WebApp API"
 Icon = ""
 Tags = []

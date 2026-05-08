@@ -209,6 +209,17 @@ class Button(ControlNode):
     display_name = "Button"
     description = "Web app Button."
 
+    inputs = [
+        io.String.Input(
+            "app_event_name",
+            display_name="App event name",
+            default="",
+            tooltip="Web app event to execute when this button is clicked.",
+            optional=False,
+            multiline=False,
+        ),
+    ]
+
 
 @register
 class Description(ControlNode):
