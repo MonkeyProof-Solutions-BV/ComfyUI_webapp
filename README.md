@@ -87,7 +87,7 @@ Additional utility nodes from `extra_nodes.py` include:
 - RandomNumber: Creates a random float and int number within the specified range. When any input is a list, you get a list of random numbers of the same length.
 - CombineLists: Merges multiple input lists into one or more output lists based on the selected method.
 
-### Workflow Processing
+### Workflow Processing - [on Github]
 
 The `interpret_json.py` file includes a helper function `process_workflow_api` that:
 
@@ -95,7 +95,7 @@ The `interpret_json.py` file includes a helper function `process_workflow_api` t
 - Creates a dictionary with node group identifiers as keys, and lists of child node definitions. Nodes without a parent are put in the 'root' list.
 - Sorts the lists of child nodes based on their 'order', 'title', and 'id'.
 
-## Example
+## Example - [on Github]
 
 The `basic_webapp_api_example.py` script demonstrates:
 
