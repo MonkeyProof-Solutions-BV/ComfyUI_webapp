@@ -7,11 +7,13 @@ authors = [
 ]
 requires-python = ">= 3.10"
 dependencies = ["pillow>=9.0.0", "torch>=2.0.0"]
-urls.repository = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
 readme = "README.md"
 license = "GNU General Public License v3.0"
 license-files = ["LICENSE"]
 classifiers = ['Intended Audience :: Developers']
+
+[project.urls]
+Repository = "https://github.com/MonkeyProof-Solutions-BV/ComfyUI_webapp"
 
 [tool.ruff]
 line-length = 100
