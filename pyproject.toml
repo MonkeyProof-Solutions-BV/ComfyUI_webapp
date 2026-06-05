@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "webapp-api"
 description = "WebApp API library, A collection of custom nodes to define a web app interface for your workflows. WebApp frameworks can use the API to generate apps and connect with the workflow."
@@ -8,8 +12,7 @@ authors = [
 requires-python = ">= 3.10"
 dependencies = ["pillow>=9.0.0", "torch>=2.0.0"]
 readme = "README.md"
-license = "GNU General Public License v3.0"
-license-files = ["LICENSE"]
+license = { "text" = "GNU General Public License v3.0" }
 classifiers = ['Intended Audience :: Developers']
 
 [project.urls]
