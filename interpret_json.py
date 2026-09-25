@@ -18,10 +18,10 @@ def process_workflow_api(input_file: str) -> dict[str, list]:
     Returns:
         Dictionary with for each parent node the children nodes.
     """
-    with open(input_file) as f:
+    with open(input_file, "rb") as f:
         workflow_dict = json.load(f)
         f.seek(0, 0)
-        workflow_str = f.read()
+        workflow_str = str(f.read())
 
     # Check API json: all root children are node dicts. No 'nodes' and 'links' lists.
     assert "nodes" not in workflow_dict and "links" not in workflow_dict
@@ -29,7 +29,7 @@ def process_workflow_api(input_file: str) -> dict[str, list]:
     app_nodes = {"root": []}
 
     for node_id, node_dict in workflow_dict.items():
-        if node_dict["class_type"].startswith("WebApp_"):
+        if node_dict["class_type"].startswith("WebApp_") and "order" in node_dict["inputs"]:
             # Node is a webapp definition node.
             node_dict["id"] = node_id
 
