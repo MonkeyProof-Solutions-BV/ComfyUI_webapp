@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "webapp-api"
 description = "WebApp API library, A collection of custom nodes to define a web app interface for your workflows. WebApp frameworks can use the API to generate apps and connect with the workflow."
-version = "1.0.1"
+version = "1.0.2"
 authors = [
     { name = "MonkeyProof Solutions B.V.", email = "info@monkeyproofsolutions.nl" },
 ]
